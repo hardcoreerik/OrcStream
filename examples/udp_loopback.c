@@ -1,11 +1,15 @@
-/* OrcStream UDP reference adapter: synthetic full-frame CU8 IQ, IPv4 only.
+/* OrcStream UDP loopback example: synthetic full-frame CU8 IQ, IPv4 only.
  * No authentication, encryption, routing, control, or congestion handling.
  * Use only on a trusted local test network. SPDX-License-Identifier: MIT
- * Landed on dev/v0.1-c99-fidelity against the P1-hardened v0.1 core; the
- * older experimental core this file originally shipped with was NOT imported.
- * Receiver verifies strict contiguous FIRST/OK continuity only, mirroring
- * the offline file consumer: DISCONTINUITY replays are rejected, never
- * counted as verified packets. */
+ *
+ * Verifier policy (P1-1 fix): the receiver mirrors the file consumer
+ * (examples/iq_consumer.c). The first IQ packet must start the stream at
+ * sequence/sample 0 with no DISCONTINUITY, and only FIRST/OK continuity
+ * counts as forward progress. A DECLARED_DISCONTINUITY is an unauthenticated
+ * producer claim — it resets the tracker's indices, so counting it would let
+ * a replay of the first packets satisfy the "verified N packets" check
+ * without ever delivering later sequences. GAP and LATE_OR_DUPLICATE are
+ * likewise rejected. */
 #include "orcstream/orcstream.h"
 #include <stdint.h>
 #include <stdio.h>
@@ -68,9 +72,18 @@ static int parse_num(const char *s, unsigned *out, unsigned min, unsigned max) {
 }
 static int emit(os_socket fd, const struct sockaddr_in *dest,
                 const uint8_t *buffer, size_t len) {
-    int sent = sendto(fd, (const char *)buffer, (int)len, 0,
-                      (const struct sockaddr *)dest, (int)sizeof(*dest));
-    return sent == (int)len;
+    /* sendto takes int on Windows, size_t on POSIX; keep the length in the
+     * matching type on each so neither side needs a narrowing cast. */
+#ifdef _WIN32
+    {
+        int n = (int)len;
+        return sendto(fd, (const char *)buffer, n, 0,
+                      (const struct sockaddr *)dest, (int)sizeof(*dest)) == n;
+    }
+#else
+    return sendto(fd, (const char *)buffer, len, 0,
+                  (const struct sockaddr *)dest, (int)sizeof(*dest)) == (ssize_t)len;
+#endif
 }
 static int sender(const char *address, unsigned port, unsigned packets) {
     os_socket fd;
@@ -152,7 +165,7 @@ static int receiver(unsigned port, unsigned expected_packets) {
 #endif
     orcstream_tracker_reset(&tracker);
     while (received < expected_packets) {
-        int count = recvfrom(fd, (char *)frame, sizeof(frame), 0, NULL, NULL);
+        long count = (long)recvfrom(fd, (char *)frame, sizeof(frame), 0, NULL, NULL);
         orcstream_continuity continuity;
         if (count <= 0) { fprintf(stderr, "UDP receive timed out or failed\n"); break; }
         if (orcstream_datagram_decode(frame, (size_t)count, &p) != ORCSTREAM_OK) {
@@ -167,14 +180,13 @@ static int receiver(unsigned port, unsigned expected_packets) {
         }
         if (!got_hello || p.type != ORCSTREAM_PACKET_IQ ||
             p.format != ORCSTREAM_FORMAT_CU8 || p.payload_len != DATA_BYTES) { break; }
+        /* Strict verifier policy (mirrors examples/iq_consumer.c): the first
+         * IQ packet must start at sequence/sample 0 with no DISCONTINUITY,
+         * and only FIRST/OK continuity counts as progress. A declared
+         * discontinuity is an unauthenticated claim, not proof of arrival. */
+        if (!tracker.initialized && (p.sequence != 0 || p.sample_index != 0 ||
+            (p.flags & ORCSTREAM_FLAG_DISCONTINUITY))) { break; }
         fill_iq(expected, p.sample_index);
-        /* Strict FIRST/OK-only policy, mirroring the offline file consumer
-         * (examples/iq_consumer.c): a GAP, a late/duplicate, or a declared
-         * discontinuity is a failed verification, never forward progress.
-         * The tracker accepts DISCONTINUITY as an unauthenticated producer
-         * assertion, so counting it as verified would let a replay of the
-         * first packets satisfy this receiver without delivering later
-         * sequences. */
         if (memcmp(expected, p.payload, DATA_BYTES) != 0 ||
             orcstream_tracker_observe(&tracker, &p, &continuity) != ORCSTREAM_OK ||
             (continuity != ORCSTREAM_CONTINUITY_FIRST &&

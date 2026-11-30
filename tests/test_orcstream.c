@@ -119,6 +119,15 @@ static int check_reader(void) {
  CHECK(orcstream_reader_init(&reader,storage,63)==ORCSTREAM_BAD_ARGUMENT);
  return 0;
 }
+static int check_reader_consumed_guard(void) {
+ uint8_t storage[128],pair[80];orcstream_reader reader;orcstream_packet q;
+ size_t used=0x7777;
+ orcstream_reader_init(&reader,storage,sizeof(storage));
+ reader.failed=1; /* simulate a reader that already failed on a bad frame */
+ CHECK(orcstream_reader_feed(&reader,pair,1,&used,&q)==ORCSTREAM_BAD_ARGUMENT);
+ CHECK(used==0); /* guard failure must not leave a stale consumed value */
+ return 0;
+}
 static int check_tracking(void) {
  uint8_t iq[8]={0};orcstream_packet p=sample(ORCSTREAM_FORMAT_CU8,iq,8);
  orcstream_tracker t;orcstream_continuity c;orcstream_tracker_reset(&t);
@@ -181,6 +190,6 @@ static int check_fuzz(void) {
  }return 0;
 }
 int main(void) {
- if(check_formats()||check_invalid()||check_hello()||check_reader()||check_tracking()||check_p1_edges()||check_fuzz()) return 1;
+ if(check_formats()||check_invalid()||check_hello()||check_reader()||check_reader_consumed_guard()||check_tracking()||check_p1_edges()||check_fuzz()) return 1;
  printf("OrcStream v0.1 core: all checks passed\n");return 0;
 }

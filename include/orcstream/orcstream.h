@@ -58,12 +58,15 @@ typedef struct orcstream_hello {
 } orcstream_hello;
 /* The encoder is allocation-free; payload must not overlap destination's
  * header, and caller must supply enough valid writable/output bytes. */
-/* Payload bytes are transported verbatim: no sample conversion is performed.
- * CS16_LE/CF32_LE name the *wire* byte order. Callers on big-endian hosts must
- * byteswap native samples to wire order before encoding and after decoding.
- * CF32 payloads are IEEE 754 binary32 bit patterns; hosts without IEEE 754
- * floats must convert. All integer header and HELLO payload fields use
- * network (big-endian) order. */
+/* Wire byte order (caller's responsibility): the 64-byte header is always
+ * big-endian on the wire. Sample payload bytes are transported exactly as
+ * supplied; the SDK performs no sample conversion. A format suffix _LE/_BE
+ * names the byte order of the samples *as encoded in the payload*: a caller
+ * feeding native int16/float values must convert them to the declared order
+ * (e.g. little-endian for CS16_LE/CF32_LE) before encoding, and convert back
+ * after decoding. A big-endian producer feeding native values tagged
+ * CS16_LE/CF32_LE silently emits mislabelled bytes; the codec transports
+ * them exactly and cannot detect the mistake. CF32 payloads are IEEE 754 binary32 bit patterns; hosts without IEEE 754 floats must convert. */
 orcstream_status orcstream_packet_encode(uint8_t *dst, size_t capacity,
                                           const orcstream_packet *packet, size_t *written);
 orcstream_status orcstream_packet_decode(const uint8_t *src, size_t length,
@@ -108,8 +111,14 @@ typedef struct orcstream_tracker {
 } orcstream_tracker;
 /* Track ONE IQ stream ID. Callers maintain independent tracker per stream.
  * Missing packets/samples are saturated counters, not retransmission requests.
- * A declared discontinuity is an explicit unverified producer assertion.
- * A new stream ID is required after EOS or before sequence exhaustion. */
+ * A declared discontinuity is an explicit unverified producer assertion: it
+ * resets the tracker's expected sequence/sample indices, but a verifier must
+ * not count it as forward progress — only FIRST/OK continuity proves samples
+ * arrived in order (see the file consumer and the UDP receiver).
+ * The tracker pins the clock *domain* only when a packet supplies a valid
+ * timestamp; a packet without TIMESTAMP_VALID neither sets nor changes the
+ * stored domain. A new stream ID is required after EOS or before sequence
+ * exhaustion. */
 void orcstream_tracker_reset(orcstream_tracker *tracker);
 orcstream_status orcstream_tracker_observe(orcstream_tracker *tracker,
                                             const orcstream_packet *packet,

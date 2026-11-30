@@ -37,6 +37,12 @@ if(ORCSTREAM_BUILD_EXAMPLES)
  if(ORCSTREAM_BUILD_TESTS)
   find_package(Python3 COMPONENTS Interpreter QUIET)
   if(Python3_Interpreter_FOUND)
+   add_test(NAME orcstream_udp_loopback
+    COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/udp_loopback.py
+      $<TARGET_FILE:orcstream_udp_demo>)
+   add_test(NAME orcstream_udp_loopback_replay
+    COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/udp_loopback_replay.py
+      $<TARGET_FILE:orcstream_udp_demo>)
    add_test(NAME independent_iq_roundtrip
     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/independent_roundtrip.py
       $<TARGET_FILE:orcstream_producer> $<TARGET_FILE:orcstream_consumer> ${CMAKE_CURRENT_BINARY_DIR})
