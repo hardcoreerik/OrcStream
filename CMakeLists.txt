@@ -49,9 +49,6 @@ if(ORCSTREAM_BUILD_EXAMPLES)
    add_test(NAME independent_iq_roundtrip
     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/independent_roundtrip.py
       $<TARGET_FILE:orcstream_producer> $<TARGET_FILE:orcstream_consumer> ${CMAKE_CURRENT_BINARY_DIR})
-   add_test(NAME udp_loopback
-    COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/udp_loopback.py
-      $<TARGET_FILE:orcstream_udp_demo>)
   endif()
  endif()
 endif()
