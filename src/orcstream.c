@@ -9,7 +9,7 @@ static uint16_t get16(const uint8_t *src) { return (uint16_t)(((uint16_t)src[0]<
 static uint32_t get32(const uint8_t *src) { return ((uint32_t)src[0]<<24)|((uint32_t)src[1]<<16)|((uint32_t)src[2]<<8)|(uint32_t)src[3]; }
 static uint64_t get64(const uint8_t *src) { return ((uint64_t)get32(src)<<32)|(uint64_t)get32(src+4); }
 static uint32_t crc_step(uint32_t crc,const uint8_t *p,size_t n) {
- size_t i; for(i=0;i<n;++i) { unsigned j; crc^=(uint32_t)p[i]; for(j=0;j<8;++j) crc=(crc>>1)^(0xedb88320u&(0u-(crc&1u))); } return crc;
+ size_t i; for(i=0;i<n;++i) { unsigned j; crc^=(uint32_t)p[i]; for(j=0;j<8;++j) crc=(crc>>1)^((crc&1u)?0xedb88320u:0u); } return crc;
 }
 static uint32_t frame_crc(const uint8_t *header,const uint8_t *payload,size_t n) {
  uint32_t crc=crc_step(0xffffffffu,header,60); if(n) crc=crc_step(crc,payload,n); return ~crc;
@@ -22,7 +22,7 @@ size_t orcstream_complex_sample_bytes(uint8_t format) {
 static orcstream_status validate(const orcstream_packet *p) {
  size_t bytes; uint16_t domain;
  if(!p) return ORCSTREAM_BAD_ARGUMENT;
- if((p->flags&(uint16_t)~ORCSTREAM_FLAG_KNOWN_MASK)!=0) return ORCSTREAM_BAD_FLAGS;
+ if((p->flags & (uint16_t)0xff80u)!=0) return ORCSTREAM_BAD_FLAGS; /* ~KNOWN_MASK within 16 bits */
  domain=p->flags&ORCSTREAM_FLAG_CLOCK_MASK;
  if(p->flags&ORCSTREAM_FLAG_TIMESTAMP_VALID) {
   if(domain!=ORCSTREAM_FLAG_CLOCK_MONOTONIC&&domain!=ORCSTREAM_FLAG_CLOCK_UTC&&domain!=ORCSTREAM_FLAG_CLOCK_DEVICE) return ORCSTREAM_BAD_FLAGS;

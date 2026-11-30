@@ -1,0 +1,11 @@
+Command: cmake -G Ninja -B F:\Ai\OrcStream-repo\examples\esp32-p4\build -DPYTHON_DEPS_CHECKED=1 -DPYTHON=C:\Espressif\python_env\idf6.1_py3.14_env\Scripts\python.exe -DESP_PLATFORM=1 -DIDF_TARGET=esp32p4 -DCCACHE_ENABLE=True F:\Ai\OrcStream-repo\examples\esp32-p4
+CMake Error at C:/Espressif/v6.1/esp-idf/tools/cmake/build.cmake:380 (message):
+  Failed to resolve component 'orcstream' required by component 'main':
+  unknown name.
+Call Stack (most recent call first):
+  C:/Espressif/v6.1/esp-idf/tools/cmake/build.cmake:423 (__build_resolve_and_add_req)
+  C:/Espressif/v6.1/esp-idf/tools/cmake/build.cmake:784 (__build_expand_requirements)
+  C:/Espressif/v6.1/esp-idf/tools/cmake/project.cmake:868 (idf_build_process)
+  CMakeLists.txt:3 (project)
+
+

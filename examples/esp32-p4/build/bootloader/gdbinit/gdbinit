@@ -1,0 +1,2 @@
+source F:/Ai/OrcStream-repo/examples/esp32-p4/build/bootloader/gdbinit/symbols
+source F:/Ai/OrcStream-repo/examples/esp32-p4/build/bootloader/gdbinit/connect
