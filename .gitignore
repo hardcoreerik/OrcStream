@@ -10,3 +10,4 @@ __pycache__/
 # libFuzzer writes new seeds; track only the checked-in fixed vector.
 /tests/corpus/*
 !/tests/corpus/cs16le_frame.bin
+examples/esp32-p4/build/

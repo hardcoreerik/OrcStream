@@ -1,5 +1,0 @@
-"-specs=F:/Ai/OrcStream-repo/examples/esp32-p4/build/bootloader/specs/picolibc.specs"
--mabi=ilp32f
--march=rv32imafc_zicsr_zifencei_zaamo_zalrsc_xesploop_xespv
--mtune=esp-base
--fno-rtti
