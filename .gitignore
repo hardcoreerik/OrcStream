@@ -11,3 +11,4 @@ __pycache__/
 /tests/corpus/*
 !/tests/corpus/cs16le_frame.bin
 examples/esp32-p4/build/
+examples/esp32-p4/build-*/

@@ -115,8 +115,10 @@ orcstream_status orcstream_reader_init(orcstream_reader *r,uint8_t *storage,size
 void orcstream_reader_reset(orcstream_reader *r) { if(r) {r->used=0;r->target=ORCSTREAM_HEADER_SIZE;r->failed=0;} }
 orcstream_status orcstream_reader_feed(orcstream_reader *r,const uint8_t *input,size_t length,size_t *consumed,orcstream_packet *out) {
  orcstream_packet temp;orcstream_status rc;size_t copy_n,parsed;
- if(!r||!r->storage||!consumed||!out||(length&&!input)||r->capacity<ORCSTREAM_HEADER_SIZE||r->used>r->target||r->target>r->capacity||r->failed) return ORCSTREAM_BAD_ARGUMENT;
- *consumed=0;if(!length) return ORCSTREAM_NEED_MORE;
+ if(!consumed) return ORCSTREAM_BAD_ARGUMENT;
+ *consumed=0;
+ if(!r||!r->storage||!out||(length&&!input)||r->capacity<ORCSTREAM_HEADER_SIZE||r->used>r->target||r->target>r->capacity||r->failed) return ORCSTREAM_BAD_ARGUMENT;
+ if(!length) return ORCSTREAM_NEED_MORE;
  copy_n=r->target-r->used;if(copy_n>length) copy_n=length;
  memcpy(r->storage+r->used,input,copy_n);r->used+=copy_n;*consumed=copy_n;
  if(r->used<r->target) return ORCSTREAM_NEED_MORE;

@@ -102,6 +102,41 @@ The packet core does **not** depend on TCP, POSIX, ESP-IDF, Windows, allocations
 
 This draft has no authentication, encryption or access control. It is not suitable for exposure on public networks. The sample UDP receiver intentionally binds only `127.0.0.1`. Future remote device control must use an authenticated and authorized control plane, separate from IQ data transport. CRC32 does not change that requirement.
 
+### Threat model: what CRC32 does and does not guarantee
+
+- CRC32 (IEEE, over header bytes 0..59 followed by the payload) detects
+  *accidental* corruption: bit flips, truncation, and similar transport
+  noise. It is not a checksum with a secret, and anyone who can read this
+  document can compute a valid CRC for any forged frame. CRC32 therefore
+  provides **no authenticity, no integrity against an attacker, and no
+  anti-replay protection**. A frame with a valid CRC proves only that its
+  bytes were self-consistent when the CRC was computed.
+- Everything is spoofable: HELLO (capabilities, format mask, capacity),
+  IQ (stream ID, sequence, sample index, timestamps, frequency), EOS, and
+  DISCONTINUITY can all be forged by anyone able to send bytes to a
+  receiver. There is no key, no signature, and no MAC anywhere in v0.1.
+  Do not present CRC, HELLO, or the tracker as authentication in any doc,
+  UI, or log message.
+- Replay: a recorded CRC-correct stream can be replayed. Without
+  DISCONTINUITY the tracker rejects replays as LATE_OR_DUPLICATE, but a
+  replayed packet with DISCONTINUITY set is accepted by the tracker as a
+  declared discontinuity — the tracker treats DISCONTINUITY as an
+  unauthenticated producer assertion, by design (it has no signed epoch to
+  check against). That is why receivers must never count a discontinuity
+  as forward progress (see below).
+- Receiver policy (normative for the bundled examples): accept only
+  FIRST / OK continuity. GAP, LATE_OR_DUPLICATE, and
+  DECLARED_DISCONTINUITY all fail verification. Both the offline file
+  consumer (`examples/iq_consumer.c`) and the UDP loopback receiver
+  (`examples/udp_loopback.c`) enforce this; a receiver that counted
+  discontinuities as verified packets could be satisfied by replaying the
+  first packets with DISCONTINUITY set, without ever delivering later
+  sequences.
+- Deployment gate: until an authenticated transport or message
+  authentication scheme is specified (a future version, not v0.1), use
+  v0.1 only on loopback, on a trusted local network, or on trusted files.
+  No authentication scheme is designed here; do not invent one ad hoc.
+
 ## Compatibility scope
 
 This draft is **not** VITA-49, rtl_tcp, SpyServer, SDR++ Server or SoapyRemote on the wire. Supporting them requires explicit separately licensed adapters, with their own conformance tests. No published benchmark comparing those implementations has been run as part of this milestone.
@@ -112,4 +147,4 @@ Reject unknown major/minor or header size, flags, packet types and formats; this
 
 ## P1 strictness errata (experimental; no wire freeze)
 
-The P1 codec rejects IQ sequence `UINT64_MAX` before counter wrap; new stream identity is needed. The reader now stays failed after a bad header or CRC until explicit reset, so it will not silently scan arbitrary IQ bytes for new magic. The continuity tracker rejects format/rate/frequency/clock changes without `DISCONTINUITY` and rejects packets after `END_OF_STREAM`. The offline consumer requires HELLO, a single stream beginning with sequence/index zero, strict contiguous IQ, and explicit EOS. A discontinuity remains an unauthenticated source assertion, not a secure epoch/replay guarantee. The wire remains draft 0.1, with stricter C API semantics and no stable ABI promise.
+The P1 codec rejects IQ sequence `UINT64_MAX` before counter wrap; new stream identity is needed. The reader now stays failed after a bad header or CRC until explicit reset, so it will not silently scan arbitrary IQ bytes for new magic. The continuity tracker rejects format/rate/frequency/clock changes (clock domain only when a timestamp is supplied) without `DISCONTINUITY` and rejects packets after `END_OF_STREAM`. The offline consumer requires HELLO, a single stream beginning with sequence/index zero, strict contiguous IQ, and explicit EOS. A discontinuity remains an unauthenticated source assertion, not a secure epoch/replay guarantee. The wire remains draft 0.1, with stricter C API semantics and no stable ABI promise.

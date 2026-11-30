@@ -58,6 +58,12 @@ typedef struct orcstream_hello {
 } orcstream_hello;
 /* The encoder is allocation-free; payload must not overlap destination's
  * header, and caller must supply enough valid writable/output bytes. */
+/* Payload bytes are transported verbatim: no sample conversion is performed.
+ * CS16_LE/CF32_LE name the *wire* byte order. Callers on big-endian hosts must
+ * byteswap native samples to wire order before encoding and after decoding.
+ * CF32 payloads are IEEE 754 binary32 bit patterns; hosts without IEEE 754
+ * floats must convert. All integer header and HELLO payload fields use
+ * network (big-endian) order. */
 orcstream_status orcstream_packet_encode(uint8_t *dst, size_t capacity,
                                           const orcstream_packet *packet, size_t *written);
 orcstream_status orcstream_packet_decode(const uint8_t *src, size_t length,

@@ -1,7 +1,7 @@
 name: P1 C99 fidelity checks
 on:
   push:
-    branches: [main, 'agents/**']
+    branches: [main, 'agents/**', 'dev/**']
   pull_request:
 jobs:
   host:
@@ -13,8 +13,12 @@ jobs:
         mode: [Debug, Release]
     steps:
       - uses: actions/checkout@v4
-      - name: Configure
-        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=${{ matrix.mode }}
+      - name: Configure (POSIX)
+        if: runner.os != 'Windows'
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=${{ matrix.mode }} -DCMAKE_C_FLAGS=-Werror
+      - name: Configure (Windows)
+        if: runner.os == 'Windows'
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=${{ matrix.mode }} -DCMAKE_C_FLAGS=/WX
       - name: Compile
         run: cmake --build build --config ${{ matrix.mode }} --parallel 2
       - name: Test
