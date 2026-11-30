@@ -18,7 +18,7 @@ static double elapsed(clock_t a,clock_t b) {
  return delta>0.0?delta:0.000001;
 }
 static int bench(unsigned format,unsigned payload,unsigned rate) {
- uint8_t *raw,*frame;orcstream_packet pkt,decoded;size_t written,used;unsigned j,loops;
+ uint8_t *raw,*frame;orcstream_packet pkt,decoded;size_t written=0,used=0;unsigned j,loops;
  clock_t a,b,c,d;double enc,dec,crc,mb,overhead,required;
  size_t bps=orcstream_complex_sample_bytes((uint8_t)format);
  if(!bps||payload>ORCSTREAM_MAX_PAYLOAD||payload%bps) return 1;

@@ -2,19 +2,22 @@ cmake_minimum_required(VERSION 3.16)
 project(OrcStream VERSION 0.1.0 LANGUAGES C)
 option(ORCSTREAM_BUILD_TESTS "Build OrcStream API and wire protocol tests" ON)
 option(ORCSTREAM_BUILD_EXAMPLES "Build standalone IQ capture/replay examples" ON)
+# Strict C99 is enforced by the build, not just claimed in docs (P1-4):
+# no GNU extensions (C_EXTENSIONS OFF on the library target below),
+# warnings as errors on every target.
+# MSVC has no C99 mode; /std:c11 is the closest strict mode.
+if(MSVC)
+ add_compile_options(/W4 /std:c11 /WX)
+ # fopen/fread are fine here; silence MSVC C4996 deprecation noise (P1-4 fallout).
+ add_compile_definitions(_CRT_SECURE_NO_WARNINGS)
+else()
+ add_compile_options(-Wall -Wextra -Wpedantic -Wconversion -Werror)
+endif()
 add_library(orcstream STATIC src/orcstream.c)
 add_library(OrcStream::orcstream ALIAS orcstream)
 target_include_directories(orcstream PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include> $<INSTALL_INTERFACE:include>)
 target_compile_features(orcstream PUBLIC c_std_99)
-# Strict C99 is enforced where the toolchain allows it: C_EXTENSIONS OFF
-# gives -std=c99 on GCC/Clang. MSVC has no C99 mode, so /std:c11 /WX is
-# the closest strict setting (the codec is C89-clean, so C11 adds nothing).
 set_target_properties(orcstream PROPERTIES C_STANDARD 99 C_STANDARD_REQUIRED YES C_EXTENSIONS OFF)
-if(MSVC)
- target_compile_options(orcstream PRIVATE /W4 /std:c11 /WX)
-else()
- target_compile_options(orcstream PRIVATE -Wall -Wextra -Wpedantic -Wconversion)
-endif()
 include(GNUInstallDirs)
 install(TARGETS orcstream ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
 install(DIRECTORY include/orcstream DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
