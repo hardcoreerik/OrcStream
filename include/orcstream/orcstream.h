@@ -92,6 +92,14 @@ typedef struct orcstream_reader {
 orcstream_status orcstream_reader_init(orcstream_reader *reader,
                                         uint8_t *storage, size_t capacity);
 void orcstream_reader_reset(orcstream_reader *reader);
+/* Streaming reader contract: ONE STAGE PER CALL. Each call copies at most
+ * enough bytes to complete the current stage (the 64-byte header, then the
+ * payload), so a single feed of a complete frame with payload returns
+ * ORCSTREAM_NEED_MORE after consuming exactly the 64 header bytes; the
+ * caller must keep feeding the remaining bytes, accumulating *consumed,
+ * until ORCSTREAM_OK. NEED_MORE is normal flow, not an error. A
+ * zero-payload frame completes in a single call. On any other failure the
+ * reader stays failed (sticky) until orcstream_reader_reset(). */
 orcstream_status orcstream_reader_feed(orcstream_reader *reader,
                                         const uint8_t *input, size_t length,
                                         size_t *consumed, orcstream_packet *out);

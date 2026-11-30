@@ -149,6 +149,17 @@ This draft is **not** VITA-49, rtl_tcp, SpyServer, SDR++ Server or SoapyRemote o
 
 Reject unknown major/minor or header size, flags, packet types and formats; this prevents silent misinterpretation. Later experimental versions may add an extension mechanism before a v1.0 freeze. No backward compatibility is guaranteed for v0.x.
 
+## Streaming reader contract
+
+`orcstream_reader_feed` advances one stage per call: each call copies at most
+enough bytes to complete the current stage (the 64-byte header, then the
+payload). Feeding a complete frame with payload in a single call therefore
+returns `ORCSTREAM_NEED_MORE` after consuming exactly the 64 header bytes;
+callers must keep feeding the remaining bytes, accumulating `consumed`, until
+`ORCSTREAM_OK`. `NEED_MORE` is normal flow, not an error. A zero-payload
+frame (for example end-of-stream) completes in a single call. On any other
+failure the reader stays failed until an explicit reset.
+
 ## P1 strictness errata (experimental; no wire freeze)
 
 The P1 codec rejects IQ sequence `UINT64_MAX` before counter wrap; new stream identity is needed. The reader now stays failed after a bad header or CRC until explicit reset, so it will not silently scan arbitrary IQ bytes for new magic. The continuity tracker rejects format/rate/frequency changes and clock-domain changes (when a timestamp is supplied) without `DISCONTINUITY` and rejects packets after `END_OF_STREAM`. The offline consumer requires HELLO, a single stream beginning with sequence/index zero, strict contiguous IQ, and explicit EOS. A discontinuity remains an unauthenticated source assertion, not a secure epoch/replay guarantee. The wire remains draft 0.1, with stricter C API semantics and no stable ABI promise.
