@@ -1,7 +1,7 @@
 name: P1 C99 fidelity checks
 on:
   push:
-    branches: [main, 'agents/**']
+    branches: [main, 'agents/**', 'dev/**']
   pull_request:
 jobs:
   host:
@@ -14,7 +14,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Configure
-        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=${{ matrix.mode }}
+        # -Werror on non-Windows runners; MSVC has no -Werror flag, its
+        # warnings-as-errors (/WX) is enforced by CMakeLists.txt (P1-4/5).
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=${{ matrix.mode }} ${{ runner.os != 'Windows' && '-DCMAKE_C_FLAGS=-Werror' || '' }}
       - name: Compile
         run: cmake --build build --config ${{ matrix.mode }} --parallel 2
       - name: Test

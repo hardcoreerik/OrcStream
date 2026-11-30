@@ -164,11 +164,11 @@ static int check_p1_edges(void) {
  q.flags|=ORCSTREAM_FLAG_DISCONTINUITY;
  CHECK(orcstream_tracker_observe(&t,&q,&status)==ORCSTREAM_OK);
  CHECK(status==ORCSTREAM_CONTINUITY_DECLARED_DISCONTINUITY);
- q.flags &= (uint16_t)~ORCSTREAM_FLAG_DISCONTINUITY;
+ q.flags &= (uint16_t)(~ORCSTREAM_FLAG_DISCONTINUITY & 0xffffu);
  q.sequence++;q.sample_index+=8;
  q.flags|=ORCSTREAM_FLAG_END_OF_STREAM;
  CHECK(orcstream_tracker_observe(&t,&q,&status)==ORCSTREAM_OK);
- q.flags&=(uint16_t)~ORCSTREAM_FLAG_END_OF_STREAM;
+ q.flags&=(uint16_t)(~ORCSTREAM_FLAG_END_OF_STREAM & 0xffffu);
  q.sequence++;q.sample_index+=8;
  CHECK(orcstream_tracker_observe(&t,&q,&status)==ORCSTREAM_STREAM_ENDED);
  return 0;

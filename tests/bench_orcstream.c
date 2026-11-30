@@ -10,7 +10,7 @@
 static volatile uint32_t sink=0;
 static uint32_t crc_only(const uint8_t *p,size_t n) {
  uint32_t crc=0xffffffffu;size_t i;
- for(i=0;i<n;++i) {unsigned j,loops;crc^=p[i];for(j=0;j<8;++j)crc=(crc>>1)^(0xedb88320u&(0u-(crc&1u)));}
+ for(i=0;i<n;++i) {unsigned j;crc^=p[i];for(j=0;j<8;++j)crc=(crc>>1)^(0xedb88320u&(0u-(crc&1u)));}
  return ~crc;
 }
 static double elapsed(clock_t a,clock_t b) {
@@ -18,7 +18,7 @@ static double elapsed(clock_t a,clock_t b) {
  return delta>0.0?delta:0.000001;
 }
 static int bench(unsigned format,unsigned payload,unsigned rate) {
- uint8_t *raw,*frame;orcstream_packet pkt,decoded;size_t written,used;unsigned j,loops;
+ uint8_t *raw,*frame;orcstream_packet pkt,decoded;size_t written=0,used=0;unsigned j,loops;
  clock_t a,b,c,d;double enc,dec,crc,mb,overhead,required;
  size_t bps=orcstream_complex_sample_bytes((uint8_t)format);
  if(!bps||payload>ORCSTREAM_MAX_PAYLOAD||payload%bps) return 1;
