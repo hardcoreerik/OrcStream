@@ -16,3 +16,4 @@ examples/esp32-p4/build-*/
 # Cat-and-mouse proposer-bot measurement scripts (live in this working tree, not repo content)
 catmouse_measure.py
 catmouse_round3.py
+examples/esp32-p4/sdkconfig.old
