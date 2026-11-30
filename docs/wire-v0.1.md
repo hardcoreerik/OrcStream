@@ -57,7 +57,7 @@ Unsupported capability bits are rejected. For now `HELLO` has no control-plane o
 | 5 | CF32_LE | 8 | I, Q as IEEE 754 binary32, little-endian |
 | 6 | CF32_BE | 8 | I, Q as IEEE 754 binary32, big-endian |
 
-**No conversion is performed** by this SDK. Encoder and decoder transport the exact supplied payload bytes. Sample scaling, resampling, quantization or an RF frontend's effective numeric range are responsibilities of explicit adapters and must be measured, not assumed. Signed CU8 versus CS8 must never be implicitly mixed.
+**No conversion is performed** by this SDK. Encoder and decoder transport the exact supplied payload bytes. Sample scaling, resampling, quantization or an RF frontend's effective numeric range are responsibilities of explicit adapters and must be measured, not assumed. Signed CU8 versus CS8 must never be implicitly mixed. Byte order is the caller's responsibility: a format suffix `_LE`/`_BE` names the byte order of the samples *as encoded in the payload*. A big-endian producer feeding native int16/float values tagged `CS16_LE`/`CF32_LE` silently emits mislabelled bytes; the codec transports them exactly and cannot detect the mistake. Convert native values to the declared order before encoding, and back after decoding.
 
 ### Flags (bits not listed are invalid)
 
@@ -75,7 +75,7 @@ Timestamp VALID requires **exactly one** clock domain. If not VALID, both clock 
 
 ### Continuity / sequence
 
-Every IQ frame increments the per-stream `sequence` by one and advances `sample_index` by the number of complex samples in its payload. A new stream ID or explicit DISCONTINUITY is needed when a source loses continuity or resets numbering. The tracker can count sequence gaps, sample-index gaps, and late-or-duplicate packets; it cannot distinguish a true late arrival from a duplicate without additional state. **A CRC-passing frame is not a proof that all prior samples arrived.** Sequence state is external for separate stream IDs. Packet sequence exhaustion at 2^64-1 requires starting a fresh stream ID before wrap; a stable production epoch scheme remains to be specified.
+Every IQ frame increments the per-stream `sequence` by one and advances `sample_index` by the number of complex samples in its payload. A new stream ID or explicit DISCONTINUITY is needed when a source loses continuity or resets numbering. The tracker can count sequence gaps, sample-index gaps, and late-or-duplicate packets; it cannot distinguish a true late arrival from a duplicate without additional state. **A CRC-passing frame is not a proof that all prior samples arrived.** Verifiers must accept only FIRST/OK continuity as forward progress; a DECLARED_DISCONTINUITY resets the tracker's expectations but does not prove earlier samples arrived, so it must never satisfy a "verified N packets" check. Sequence state is external for separate stream IDs. Packet sequence exhaustion at 2^64-1 requires starting a fresh stream ID before wrap; a stable production epoch scheme remains to be specified.
 
 ## Example byte layout
 
@@ -100,7 +100,11 @@ The packet core does **not** depend on TCP, POSIX, ESP-IDF, Windows, allocations
 
 ## Security and deployment
 
-This draft has no authentication, encryption or access control. It is not suitable for exposure on public networks. The sample UDP receiver intentionally binds only `127.0.0.1`. Future remote device control must use an authenticated and authorized control plane, separate from IQ data transport. CRC32 does not change that requirement.
+This draft has no authentication, encryption or access control, and must only be used on a trusted local link or with trusted files. It is not suitable for exposure on public networks, and loopback binding is not authentication: any local process can write to `127.0.0.1`.
+
+Threat model — what anyone who can write bytes can do: CRC32 is accidental-corruption detection only. Anyone who can write bytes can recompute it, so it is not authenticity, not integrity against attack, and not anti-replay. A HELLO can be forged with any capabilities, format mask or max_payload; IQ frames can be forged with arbitrary sequence and sample_index; a stream can be terminated with a forged END_OF_STREAM; and sequence/sample indices can be rewound at will with a DISCONTINUITY flag, which is an unauthenticated producer assertion, not a signed epoch. Verifiers therefore must not count a declared discontinuity as forward progress: the file consumer and the UDP receiver accept only FIRST/OK continuity and require the first IQ packet to start at sequence/sample 0 with no DISCONTINUITY. A discontinuity that resets indices is legitimate for a real producer that re-tunes or resets, but it proves nothing about what arrived before it.
+
+Before any network-facing or multi-tenant use, the format needs a message authentication code (e.g. HMAC over header+payload) and a signed, epoch-bound discontinuity, plus the authenticated control plane already required for remote device control. Until then, treat every peer as trusted and every stream as unverified provenance.
 
 ## Compatibility scope
 
@@ -112,4 +116,4 @@ Reject unknown major/minor or header size, flags, packet types and formats; this
 
 ## P1 strictness errata (experimental; no wire freeze)
 
-The P1 codec rejects IQ sequence `UINT64_MAX` before counter wrap; new stream identity is needed. The reader now stays failed after a bad header or CRC until explicit reset, so it will not silently scan arbitrary IQ bytes for new magic. The continuity tracker rejects format/rate/frequency/clock changes without `DISCONTINUITY` and rejects packets after `END_OF_STREAM`. The offline consumer requires HELLO, a single stream beginning with sequence/index zero, strict contiguous IQ, and explicit EOS. A discontinuity remains an unauthenticated source assertion, not a secure epoch/replay guarantee. The wire remains draft 0.1, with stricter C API semantics and no stable ABI promise.
+The P1 codec rejects IQ sequence `UINT64_MAX` before counter wrap; new stream identity is needed. The reader now stays failed after a bad header or CRC until explicit reset, so it will not silently scan arbitrary IQ bytes for new magic. The continuity tracker rejects format/rate/frequency changes and clock-domain changes (when a timestamp is supplied) without `DISCONTINUITY` and rejects packets after `END_OF_STREAM`. The offline consumer requires HELLO, a single stream beginning with sequence/index zero, strict contiguous IQ, and explicit EOS. A discontinuity remains an unauthenticated source assertion, not a secure epoch/replay guarantee. The wire remains draft 0.1, with stricter C API semantics and no stable ABI promise.
